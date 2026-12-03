@@ -1,0 +1,460 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 16 16%22><rect width=%2216%22 height=%2216%22 fill=%22%230c2439%22/><rect x=%223%22 y=%223%22 width=%2210%22 height=%2210%22 fill=%22none%22 stroke=%22white%22 stroke-width=%221.5%22/></svg>" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>统计看板 · 工业缺陷检测视觉系统 V1.1</title>
+<style>
+  :root{
+    --paper:#f5f6f8; --card:#ffffff; --ink:#0a1622; --navy:#0c2439; --steel:#26557d;
+    --muted:#69758a; --hair:#d9dfe7; --hair-soft:#e8ecf1;
+    --ok:#1c6b4a; --ng:#b0281f; --sus:#a2700a; --accent:#0c2439;
+    --mono:ui-monospace,"SF Mono","Cascadia Mono","JetBrains Mono",Consolas,monospace;
+    --sans:-apple-system,"Segoe UI",Roboto,"PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;padding:0}
+  body{background:var(--paper);color:var(--ink);font-family:var(--sans);font-size:13px;
+       -webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility}
+  .mono{font-family:var(--mono);font-variant-numeric:tabular-nums}
+
+  /* ── 顶栏 ───────────────────────────────────────────── */
+  header{background:var(--card);border-bottom:1px solid var(--hair);position:sticky;top:0;z-index:20}
+  .hrow{max-width:1400px;margin:0 auto;padding:0 26px;height:56px;display:flex;align-items:center;justify-content:space-between}
+  .brand{display:flex;align-items:baseline;gap:14px}
+  .brand .t{font-size:15px;font-weight:650;letter-spacing:.02em}
+  .brand .ref{font-family:var(--mono);font-size:10.5px;color:var(--muted);letter-spacing:.08em;text-transform:uppercase}
+  .status{display:flex;align-items:center;gap:16px;font-family:var(--mono);font-size:11.5px;color:var(--muted);letter-spacing:.02em}
+  .status .live{display:inline-flex;align-items:center;gap:7px;color:var(--ok)}
+  .dot{width:6px;height:6px;background:currentColor;display:inline-block;box-shadow:0 0 0 3px rgba(28,107,74,.12)}
+  .dot.lock{color:var(--ng);box-shadow:0 0 0 3px rgba(176,40,31,.14)}
+  .nav{display:flex;gap:0;border-left:1px solid var(--hair);margin-left:4px}
+  .nav a{font-size:12.5px;color:var(--muted);text-decoration:none;padding:0 14px;line-height:56px;border-right:1px solid var(--hair-soft)}
+  .nav a.on{color:var(--navy);font-weight:600;box-shadow:inset 0 -2px 0 var(--navy)}
+
+  main{max-width:1400px;margin:0 auto;padding:22px 26px 56px}
+  .bar{display:flex;align-items:center;justify-content:space-between;margin-bottom:16px}
+  .bar h2{margin:0;font-size:11px;font-weight:600;letter-spacing:.16em;text-transform:uppercase;color:var(--muted)}
+  .tools{display:flex;gap:8px;align-items:center}
+  button{font-family:var(--sans);font-size:12px;letter-spacing:.02em;background:var(--card);color:var(--navy);
+         border:1px solid var(--hair);padding:6px 13px;cursor:pointer;transition:.12s}
+  button:hover{background:var(--navy);color:#fff;border-color:var(--navy)}
+  button.solid{background:var(--navy);color:#fff;border-color:var(--navy)}
+  button.solid:hover{background:#16405f}
+  select{font-family:var(--mono);font-size:12px;background:var(--card);border:1px solid var(--hair);
+         padding:6px 8px;color:var(--ink);outline:none}
+
+  /* ── KPI 规格表 ─────────────────────────────────────── */
+  .spec{display:grid;grid-template-columns:repeat(6,1fr);background:var(--card);border:1px solid var(--hair);margin-bottom:18px}
+  .cell{padding:15px 18px 14px;border-right:1px solid var(--hair-soft)}
+  .cell:last-child{border-right:none}
+  .cell .k{font-size:10px;letter-spacing:.14em;text-transform:uppercase;color:var(--muted);margin-bottom:9px}
+  .cell .v{font-family:var(--mono);font-size:27px;font-weight:600;line-height:1;letter-spacing:-.02em;color:var(--navy)}
+  .cell .v small{font-size:12px;font-weight:500;color:var(--muted);margin-left:2px;letter-spacing:0}
+  .cell .s{font-family:var(--mono);font-size:10.5px;color:var(--muted);margin-top:8px}
+  .cell.ng .v{color:var(--ng)} .cell.sus .v{color:var(--sus)} .cell.ok .v{color:var(--ok)}
+
+  /* ── 图表 ───────────────────────────────────────────── */
+  .grid{display:grid;grid-template-columns:1fr 1fr;gap:18px;margin-bottom:18px}
+  .card{background:var(--card);border:1px solid var(--hair)}
+  .card .hd{display:flex;align-items:baseline;justify-content:space-between;padding:12px 16px;border-bottom:1px solid var(--hair-soft)}
+  .card .hd h3{margin:0;font-size:12px;font-weight:600;letter-spacing:.04em;color:var(--navy)}
+  .card .hd .u{font-family:var(--mono);font-size:10.5px;color:var(--muted);letter-spacing:.06em}
+  .card .bd{padding:14px 16px 16px}
+  canvas{display:block;width:100%}
+
+  /* ── 表格 ───────────────────────────────────────────── */
+  table{width:100%;border-collapse:collapse;font-size:12.5px}
+  thead th{text-align:left;font-size:10px;letter-spacing:.13em;text-transform:uppercase;color:var(--muted);
+           font-weight:600;padding:9px 12px;border-bottom:1px solid var(--hair);background:#fbfcfd;white-space:nowrap}
+  tbody td{padding:8px 12px;border-bottom:1px solid var(--hair-soft);vertical-align:middle}
+  tbody tr{cursor:pointer;transition:background .1s}
+  tbody tr:hover{background:#f0f5fa}
+  td.id{font-family:var(--mono);font-size:11.5px;color:var(--steel)}
+  td.num{font-family:var(--mono);font-size:11.5px;text-align:right;color:var(--muted)}
+  .vtag{font-family:var(--mono);font-size:10.5px;letter-spacing:.06em;padding:2px 7px;color:#fff;display:inline-block}
+  .vtag.OK{background:var(--ok)} .vtag.NG{background:var(--ng)} .vtag.SUSPECT{background:var(--sus)}
+  .cls-chip{font-family:var(--mono);font-size:10.5px;color:var(--steel);border:1px solid var(--hair);padding:1px 6px;margin-right:4px;display:inline-block}
+  .empty{padding:26px 12px;color:var(--muted);text-align:center;font-family:var(--mono);font-size:11.5px}
+
+  /* ── 轨迹抽屉 ───────────────────────────────────────── */
+  .scrim{position:fixed;inset:0;background:rgba(10,22,34,.42);display:none;z-index:40}
+  .scrim.show{display:block}
+  .drawer{position:fixed;top:0;right:0;bottom:0;width:min(680px,94vw);background:var(--card);border-left:1px solid var(--hair);
+          transform:translateX(100%);transition:transform .22s cubic-bezier(.2,.8,.2,1);z-index:50;display:flex;flex-direction:column}
+  .drawer.show{transform:translateX(0)}
+  .drawer .dh{display:flex;align-items:center;justify-content:space-between;padding:15px 22px;border-bottom:1px solid var(--hair)}
+  .drawer .dh .x{background:none;border:none;font-size:18px;line-height:1;color:var(--muted);cursor:pointer;padding:2px 6px}
+  .drawer .db{overflow:auto;padding:0 22px 28px}
+  .tr-id{font-family:var(--mono);font-size:13px;color:var(--navy);word-break:break-all}
+  .sect{padding:16px 0;border-bottom:1px solid var(--hair-soft)}
+  .sect h4{margin:0 0 12px;font-size:10px;letter-spacing:.16em;text-transform:uppercase;color:var(--muted);font-weight:600}
+  .funnel{display:flex;flex-direction:column;gap:9px}
+  .fstep{display:grid;grid-template-columns:104px 1fr 54px;align-items:center;gap:12px}
+  .fstep .fl{font-family:var(--mono);font-size:10.5px;color:var(--muted);letter-spacing:.05em}
+  .fstep .fbar{height:20px;background:var(--hair-soft);position:relative}
+  .fstep .fbar i{position:absolute;left:0;top:0;bottom:0;background:var(--steel);display:block;transition:width .3s}
+  .fstep .fbar i.ng{background:var(--ng)} .fstep .fbar i.sus{background:var(--sus)} .fstep .fbar i.ok{background:var(--ok)}
+  .fstep .fv{font-family:var(--mono);font-size:12px;text-align:right;color:var(--navy)}
+  .kv{display:grid;grid-template-columns:132px 1fr;gap:6px 14px;font-size:12px}
+  .kv .k{color:var(--muted);font-size:11.5px}
+  .kv .v{font-family:var(--mono);font-size:11.5px;color:var(--ink);word-break:break-all}
+  pre{margin:0;background:#0b1a29;color:#c6dbf0;padding:14px 16px;font-family:var(--mono);font-size:11.5px;
+      line-height:1.65;overflow:auto;max-height:300px;border:1px solid #17324b}
+  .ev{width:100%;border:1px solid var(--hair);margin-top:2px;display:block}
+  details summary{cursor:pointer;font-family:var(--mono);font-size:11px;color:var(--steel);letter-spacing:.06em;
+                  padding:8px 0;outline:none;list-style:none}
+  details summary::-webkit-details-marker{display:none}
+  details summary:before{content:"▸ ";color:var(--muted)}
+  details[open] summary:before{content:"▾ "}
+  .note{font-size:11.5px;color:var(--muted);line-height:1.7;margin:8px 0 0}
+  .warn{color:var(--ng)}
+  @media (max-width:1180px){.spec{grid-template-columns:repeat(3,1fr)}.grid{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="hrow">
+    <div class="brand">
+      <span class="t">工业缺陷检测视觉系统</span>
+      <span class="ref">PRD-CV-QC-001 · V1.1</span>
+    </div>
+    <div class="status">
+      <span id="statLine">初始化…</span>
+      <span class="live" id="statLive"><i class="dot"></i><span>运行中</span></span>
+      <nav class="nav"><a href="/dashboard.html" class="on">统计看板</a><a href="/workbench.html">复核工作台</a></nav>
+    </div>
+  </div>
+</header>
+
+<main>
+  <div class="bar">
+    <h2>质量概览 · Quality Overview</h2>
+    <div class="tools">
+      <select id="range" onchange="refresh()">
+        <option value="0">全部时段</option>
+        <option value="3600">近 1 小时</option>
+        <option value="28800">近 8 小时</option>
+        <option value="86400">近 24 小时</option>
+      </select>
+      <button onclick="refresh()">刷新数据</button>
+      <button onclick="exportCharts()">导出图表</button>
+    </div>
+  </div>
+
+  <div class="spec" id="kpis"></div>
+
+  <div class="grid">
+    <div class="card">
+      <div class="hd"><h3>判定分布</h3><span class="u">VERDICT · 件</span></div>
+      <div class="bd"><canvas id="cvVerdict" height="196"></canvas></div>
+    </div>
+    <div class="card">
+      <div class="hd"><h3>缺陷类型分布</h3><span class="u">CLASS · 框</span></div>
+      <div class="bd"><canvas id="cvClass" height="196"></canvas></div>
+    </div>
+    <div class="card">
+      <div class="hd"><h3>面积过滤丢弃明细</h3><span class="u">judge_trace · DROPPED</span></div>
+      <div class="bd"><canvas id="cvDrop" height="196"></canvas></div>
+    </div>
+    <div class="card">
+      <div class="hd"><h3>模型版本产出</h3><span class="u">MODEL · 件</span></div>
+      <div class="bd"><canvas id="cvModel" height="196"></canvas></div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="hd">
+      <h3>近期检测记录</h3>
+      <span class="u" id="tblMeta">—</span>
+    </div>
+    <table id="detTable">
+      <thead><tr>
+        <th style="width:22%">image_id</th><th style="width:15%">时间</th><th style="width:9%">判定</th>
+        <th>缺陷</th><th style="width:13%">模型</th><th style="width:10%;text-align:right">推理 ms</th>
+      </tr></thead>
+      <tbody></tbody>
+    </table>
+    <div class="empty" id="tblEmpty" style="display:none">暂无检测记录 — 先通过 /v1/detect 灌入数据</div>
+  </div>
+</main>
+
+<div class="scrim" id="scrim" onclick="closeDrawer()"></div>
+<aside class="drawer" id="drawer">
+  <div class="dh">
+    <div>
+      <div class="tr-id" id="drId">—</div>
+      <div class="note" id="drSub" style="margin-top:4px">—</div>
+    </div>
+    <button class="x" onclick="closeDrawer()">✕</button>
+  </div>
+  <div class="db" id="drBody"></div>
+</aside>
+
+<script>
+const $ = s => document.querySelector(s);
+const C = { steel:'#26557d', navy:'#0c2439', ok:'#1c6b4a', ng:'#b0281f', sus:'#a2700a',
+            muted:'#69758a', hair:'#d9dfe7', hairSoft:'#e8ecf1', ink:'#0a1622' };
+const CLASS_CN = { crazing:'龟裂', inclusion:'夹杂', patches:'斑块',
+                   pitted_surface:'麻点', 'rolled-in_scale':'氧化铁皮压入', scratches:'划伤' };
+
+/* ── 画布工具：按 DPR 缩放，逻辑坐标与 CSS 像素一致 ────────── */
+function fit(cv, h){
+  const dpr = window.devicePixelRatio || 1;
+  const w = cv.parentElement.clientWidth;
+  cv.style.height = h + 'px';
+  cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr);
+  const ctx = cv.getContext('2d');
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.clearRect(0, 0, w, h);
+  return { ctx, w, h };
+}
+
+/* ── 环形图 ─────────────────────────────────────────────── */
+function donut(cv, data, palette){
+  const { ctx, w, h } = fit(cv, 196);
+  const entries = Object.entries(data).filter(e => e[1] > 0);
+  const total = entries.reduce((a, b) => a + b[1], 0);
+  const cx = 92, cy = h / 2, R = 66, r = 46;
+  if(!total){
+    ctx.fillStyle = C.muted; ctx.font = '11.5px ui-monospace, Consolas, monospace';
+    ctx.fillText('暂无数据', 14, h / 2);
+    return;
+  }
+  let ang = -Math.PI / 2;
+  entries.forEach(([k, v]) => {
+    const a2 = ang + Math.PI * 2 * (v / total);
+    ctx.beginPath(); ctx.arc(cx, cy, R, ang, a2); ctx.arc(cx, cy, r, a2, ang, true); ctx.closePath();
+    ctx.fillStyle = palette[k] || C.steel; ctx.fill();
+    // 扇区间留白缝
+    ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.5; ctx.stroke();
+    ang = a2;
+  });
+  ctx.textAlign = 'center'; ctx.fillStyle = C.navy;
+  ctx.font = '600 22px ui-monospace, monospace';
+  ctx.fillText(String(total), cx, cy + 3);
+  ctx.font = '9.5px ui-monospace, monospace'; ctx.fillStyle = C.muted;
+  ctx.fillText('TOTAL', cx, cy + 19);
+
+  // 右侧图例
+  let y = 34;
+  ctx.textAlign = 'left';
+  const lx = 182;
+  entries.forEach(([k, v]) => {
+    ctx.fillStyle = palette[k] || C.steel;
+    ctx.fillRect(lx, y - 8, 9, 9);
+    ctx.fillStyle = C.ink; ctx.font = '11.5px -apple-system,"PingFang SC",sans-serif';
+    ctx.fillText(k, lx + 15, y);
+    ctx.fillStyle = C.muted; ctx.font = '10.5px ui-monospace, monospace';
+    ctx.fillText(v + ' · ' + (v / total * 100).toFixed(1) + '%', lx + 15, y + 13);
+    y += 30;
+  });
+}
+
+/* ── 横向条形图（类名长，横排更易读）─────────────────────── */
+function hbars(cv, data, h){
+  const { ctx, w } = fit(cv, h || 196);
+  const entries = Object.entries(data).sort((a, b) => b[1] - a[1]);
+  if(!entries.length){
+    ctx.fillStyle = C.muted; ctx.font = '11.5px ui-monospace, monospace';
+    ctx.fillText('暂无数据', 14, 30); return;
+  }
+  const max = Math.max(...entries.map(e => e[1]));
+  const labelW = 96, padR = 40;
+  const rowH = Math.min(30, (h || 196) / entries.length);
+  const barMax = w - labelW - padR;
+  entries.forEach(([k, v], i) => {
+    const y = 12 + i * rowH;
+    const name = CLASS_CN[k] ? CLASS_CN[k] : k;
+    ctx.fillStyle = C.muted; ctx.font = '11px -apple-system,"PingFang SC",sans-serif';
+    ctx.textAlign = 'right';
+    ctx.fillText(name.length > 7 ? name.slice(0, 6) + '…' : name, labelW - 10, y + 11);
+    ctx.fillStyle = C.hairSoft; ctx.fillRect(labelW, y + 1, barMax, rowH - 9);
+    ctx.fillStyle = C.steel;      ctx.fillRect(labelW, y + 1, Math.max(2, barMax * v / max), rowH - 9);
+    ctx.fillStyle = C.navy; ctx.font = '11px ui-monospace, monospace'; ctx.textAlign = 'left';
+    ctx.fillText(String(v), labelW + barMax * v / max + 8, y + 11);
+  });
+}
+
+/* ── 数据装载 ───────────────────────────────────────────── */
+let DET = [];
+async function refresh(){
+  const range = +$('#range').value;
+  let stats = {}, health = {};
+  try{
+    [stats, health] = await Promise.all([
+      fetch('/v1/stats').then(r => r.json()),
+      fetch('/v1/health').then(r => r.json())
+    ]);
+    DET = await fetch('/v1/detections?limit=400').then(r => r.json());
+  }catch(e){
+    $('#statLine').textContent = '接口不可达';
+    return;
+  }
+  $('#statLine').textContent = `后端 ${health.backend || '-'} · 模型 ${health.model_version || '-'}`;
+  const live = $('#statLive');
+  live.className = 'live' + (health.locked ? ' lockdot' : '');
+  live.querySelector('.dot').className = 'dot' + (health.locked ? ' lock' : '');
+  live.querySelector('span').textContent = health.locked ? '已锁定' : '运行中';
+
+  const now = Date.now() / 1000;
+  const rows = DET.filter(d => range === 0 || (now - d.ts) <= range);
+
+  renderKPI(stats, rows);
+  donut($('#cvVerdict'), stats.by_verdict || {}, { OK: C.ok, NG: C.ng, SUSPECT: C.sus });
+  hbars($('#cvClass'), stats.class_distribution || {});
+  hbars($('#cvDrop'),  stats.drop_reason_distribution || {});
+  hbars($('#cvModel'), stats.model_versions || {});
+  renderTable(rows);
+}
+
+function renderKPI(s, rows){
+  const total = s.total || 0;
+  const pr = total ? (s.pass_rate * 100) : 0;
+  const ng = (s.by_verdict || {}).NG || 0;
+  const sus = (s.by_verdict || {}).SUSPECT || 0;
+  const p99 = s.p99_inference_ms != null ? s.p99_inference_ms : null;
+  $('#kpis').innerHTML = `
+    <div class="cell"><div class="k">累计检测</div><div class="v">${total}<small>件</small></div>
+      <div class="s">当前筛选 ${rows.length} 件</div></div>
+    <div class="cell ok"><div class="k">合格率</div><div class="v">${pr.toFixed(2)}<small>%</small></div>
+      <div class="s">OK ${total - ng - sus} / ${total}</div></div>
+    <div class="cell ng"><div class="k">NG 判废</div><div class="v">${ng}<small>件</small></div>
+      <div class="s">占比 ${total ? (ng / total * 100).toFixed(1) : '0.0'}%</div></div>
+    <div class="cell sus"><div class="k">疑似待复核</div><div class="v">${sus}<small>件</small></div>
+      <div class="s">转人工抽检</div></div>
+    <div class="cell"><div class="k">平均推理时延</div><div class="v">${(s.avg_inference_ms ?? 0).toFixed(1)}<small>ms</small></div>
+      <div class="s">${p99 != null ? 'P99 ' + p99.toFixed(1) + ' ms' : '后端 ' + (s.backend || '-')}</div></div>
+    <div class="cell"><div class="k">在用模型</div><div class="v" style="font-size:16px;line-height:1.5">${(s.active_model || Object.keys(s.model_versions || {})[0] || '—')}</div>
+      <div class="s">${Object.keys(s.model_versions || {}).length} 个版本有产出</div></div>`;
+}
+
+function renderTable(rows){
+  const tb = $('#detTable tbody');
+  $('#tblMeta').textContent = rows.length + ' 条 · 点击行下钻 judge_trace';
+  if(!rows.length){ tb.innerHTML = ''; $('#tblEmpty').style.display = 'block'; return; }
+  $('#tblEmpty').style.display = 'none';
+  tb.innerHTML = rows.map(d => {
+    const t = new Date(d.ts * 1000);
+    const ts = `${String(t.getMonth() + 1).padStart(2, '0')}-${String(t.getDate()).padStart(2, '0')} ` +
+               `${String(t.getHours()).padStart(2, '0')}:${String(t.getMinutes()).padStart(2, '0')}:${String(t.getSeconds()).padStart(2, '0')}`;
+    const defects = (d.defects || []).map(x => `<span class="cls-chip">${x.cls}</span>`).join('')
+                  || (d.suspects || []).map(x => `<span class="cls-chip">${x.cls}?</span>`).join('') || '—';
+    const inf = d.timings && d.timings.inference_ms != null ? Number(d.timings.inference_ms).toFixed(1) : '—';
+    return `<tr onclick="openTrace('${d.image_id}')">
+      <td class="id">${d.image_id}</td>
+      <td class="num">${ts}</td>
+      <td><span class="vtag ${d.verdict}">${d.verdict}</span></td>
+      <td>${defects}</td>
+      <td class="id">${d.model_version}</td>
+      <td class="num">${inf}</td></tr>`;
+  }).join('');
+}
+
+/* ── 轨迹抽屉 ───────────────────────────────────────────── */
+function openTrace(id){
+  $('#scrim').classList.add('show');
+  $('#drawer').classList.add('show');
+  $('#drId').textContent = id;
+  $('#drBody').innerHTML = '<div class="sect"><div class="note">加载轨迹…</div></div>';
+  fetch('/v1/trace/' + encodeURIComponent(id)).then(r => r.json()).then(t => renderTrace(id, t))
+    .catch(() => { $('#drBody').innerHTML = '<div class="sect"><div class="note warn">轨迹读取失败</div></div>'; });
+}
+function closeDrawer(){ $('#scrim').classList.remove('show'); $('#drawer').classList.remove('show'); }
+
+function renderTrace(id, t){
+  const row = DET.find(d => d.image_id === id) || {};
+  $('#drSub').textContent = `${row.verdict || t.verdict || '-'} · ${row.model_version || t.model_version || '-'} · ${(row.backend || '')}`;
+  let html = '';
+
+  if(!t.trace_available){
+    const why = t.reason === 'not_found' ? '该 image_id 不在库中' :
+                '该件为 OK，按 judge.trace_ok_sample_rate（1%）抽样留存，本次未命中';
+    html += `<div class="sect"><h4>轨迹留存状态</h4>
+      <div class="note warn">轨迹未留存 — ${why}。</div>
+      <div class="note">NG / SUSPECT 100% 留存完整轨迹与证据图；OK 件按哈希取模抽样，抽样可复现。</div></div>`;
+    html += evidenceSection(id);
+    $('#drBody').innerHTML = html; return;
+  }
+
+  const j = t.judge_trace;
+  const stages = [
+    { l: 'RAW 候选',   v: j.raw_candidates, c: 'steel' },
+    { l: '置信度通过', v: (j.raw_candidates || 0) - (j.dropped_at_conf || 0), c: 'steel' },
+    { l: '面积通过',   v: (j.after_area_recheck || []).length, c: 'steel' },
+    { l: '合并后组',   v: (j.merged_groups || []).length, c: j.verdict === 'NG' ? 'ng' : (j.verdict === 'SUSPECT' ? 'sus' : 'ok') },
+  ];
+  const top = Math.max(1, j.raw_candidates || 1);
+
+  html += `<div class="sect"><h4>判定结论</h4>
+    <div class="kv">
+      <div class="k">整体判定</div><div class="v"><span class="vtag ${j.verdict}">${j.verdict}</span></div>
+      <div class="k">判定理由</div><div class="v" style="font-family:var(--sans)">${j.verdict_reason || '—'}</div>
+      <div class="k">模型版本</div><div class="v">${j.model_version || row.model_version || '-'}</div>
+      <div class="k">后端 / 输入</div><div class="v">${row.backend || '-'} · ${row.input_size || 640}px</div>
+    </div></div>`;
+
+  html += `<div class="sect"><h4>判定链漏斗 · 5.1 顺序</h4><div class="funnel">`;
+  stages.forEach(s => {
+    const pct = s.v / top * 100;
+    html += `<div class="fstep"><div class="fl">${s.l}</div>
+      <div class="fbar"><i class="${s.c}" style="width:${Math.max(1.5, pct)}%"></i></div>
+      <div class="fv">${s.v}</div></div>`;
+  });
+  html += `</div>
+    <div class="note">候选 ${j.raw_candidates} → 置信度拦 ${j.dropped_at_conf} → 面积过滤丢弃 ${(j.dropped_at_area || []).length}
+    → 合并 ${(j.merged_groups || []).length} 组 → 合并后复检 ${(j.after_area_recheck || []).length}。</div></div>`;
+
+  if((j.dropped_at_area || []).length){
+    html += `<div class="sect"><h4>面积过滤丢弃（min_area 判定）</h4><div class="kv">`;
+    j.dropped_at_area.forEach(d => {
+      html += `<div class="k">${d.cls || '?'}</div><div class="v">conf ${d.conf} · area ${d.area_px}px · ${d.reason || '低于最小面积'}</div>`;
+    });
+    html += `</div></div>`;
+  }
+
+  if((j.merged_groups || []).length){
+    html += `<div class="sect"><h4>聚类合并结果</h4><div class="kv">`;
+    j.merged_groups.forEach((g, i) => {
+      const b = g.bbox || g.box || [];
+      html += `<div class="k">组 ${i + 1} · ${g.cls || '?'}</div>
+        <div class="v">conf ${g.conf ?? '-'} · n=${g.count ?? (g.members || []).length} · bbox [${b.map(n => Math.round(n)).join(', ')}]</div>`;
+    });
+    html += `</div></div>`;
+  }
+
+  html += `<div class="sect"><h4>阈值快照（可在不改版前提下调整）</h4>
+    <div class="kv">${Object.entries(j.threshold_snapshot || {}).map(([k, v]) =>
+      `<div class="k">${k}</div><div class="v">${typeof v === 'object' ? JSON.stringify(v) : v}</div>`).join('')}</div></div>`;
+
+  html += evidenceSection(id);
+
+  html += `<div class="sect" style="border-bottom:none">
+    <details><summary>展开完整 judge_trace JSON</summary><pre>${esc(JSON.stringify(j, null, 2))}</pre></details></div>`;
+
+  $('#drBody').innerHTML = html;
+}
+
+function evidenceSection(id){
+  return `<div class="sect"><h4>证据图</h4>
+    <img class="ev" src="/v1/evidence/${encodeURIComponent(id)}"
+         onerror="this.style.display='none';this.insertAdjacentHTML('afterend','&lt;div class=\\'note\\'&gt;证据图不存在&lt;/div&gt;')" /></div>`;
+}
+function esc(s){ return String(s).replace(/[&<>]/g, c => ({ '&':'&amp;','<':'&lt;','>':'&gt;' }[c])); }
+
+function exportCharts(){
+  [['cvVerdict','verdict'],['cvClass','class'],['cvDrop','drop'],['cvModel','model']].forEach(([id, name]) => {
+    const a = document.createElement('a');
+    a.download = 'dashboard-' + name + '.png';
+    a.href = $('#' + id).toDataURL('image/png');
+    a.click();
+  });
+}
+
+document.addEventListener('keydown', e => { if(e.key === 'Escape') closeDrawer(); });
+refresh();
+</script>
+</body>
+</html>

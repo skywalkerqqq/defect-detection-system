@@ -1,0 +1,24 @@
+services:
+  defect-detection:
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile
+    image: defect-detection:v1.1
+    container_name: defect-detection
+    ports:
+      - "8000:8000"
+    volumes:
+      - ../data:/app/data
+      - ../models:/app/models
+      - ../config:/app/config
+    environment:
+      - DPD_RUNTIME_BACKEND=pytorch
+    restart: unless-stopped
+    # 产线 GPU 透传（TensorRT 后端需要）
+    # deploy:
+    #   resources:
+    #     reservations:
+    #       devices:
+    #         - driver: nvidia
+    #           count: 1
+    #           capabilities: [gpu]

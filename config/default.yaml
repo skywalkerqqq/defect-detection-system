@@ -1,0 +1,128 @@
+# ============================================================================
+# 工业缺陷检测视觉系统 — 默认配置
+# 对齐 PRD V1.1 附录 C「配置项清单」。所有阈值外置，现场调整无需重新发版。
+# ============================================================================
+
+project:
+  name: "工业缺陷检测视觉系统"
+  prd: "PRD-CV-QC-001"
+  version: "v1.1.0"
+
+# ---------------------------------------------------------------------------
+# 模型与输入
+# ---------------------------------------------------------------------------
+model:
+  # 6 类 NEU-DET 顺序（与训练标签严格一致）
+  class_names: [crazing, inclusion, patches, pitted_surface, rolled-in_scale, scratches]
+  class_codes: [C1, C2, C3, C4, C5, C6]
+  input_size: 640            # model.input_size
+  conf_threshold: 0.25       # model.conf_threshold  —— 候选置信度初筛
+  judge_threshold: 0.45      # model.judge_threshold —— 判定置信度
+  nms_iou: 0.45              # model.nms_iou
+  weights: "models/best.pt"  # 默认权重路径（运行时可被版本管理覆盖）
+
+# ---------------------------------------------------------------------------
+# 判定链（F-03，对齐 4.3 节）
+# ---------------------------------------------------------------------------
+judge:
+  min_area: 30               # judge.min_area  —— 最小缺陷面积（像素）
+  merge_iou: 0.3             # judge.merge_iou —— 聚类合并 IoU
+  cls_thresholds:           # judge.cls_thresholds —— 逐类判定阈值（V1.1 新增）
+    crazing: 0.35            # 龟裂：低对比度 → 降阈
+    inclusion: 0.35          # 夹杂：小目标 → 降阈
+    patches: 0.55            # 斑块：边界模糊 → 升阈
+    pitted_surface: 0.45
+    rolled-in_scale: 0.45
+    scratches: 0.45
+  trace_ok_sample_rate: 0.01 # judge.trace_ok_sample_rate —— OK 件轨迹抽样比例
+
+# ---------------------------------------------------------------------------
+# 运行 / 后端（F-04）
+# ---------------------------------------------------------------------------
+runtime:
+  backend: tensorrt          # tensorrt | onnxruntime | pytorch  （无 TRT 时回退 onnxruntime）
+  precision: fp16            # fp16 | fp32 | int8
+  max_batch: 1               # runtime.max_batch —— 产线锁死 batch=1（保证 P99 时延）
+  device: cuda:0
+  # 端到端硬超时（6.4）：服务端 200ms，客户端 300ms
+  detect_timeout_ms: 200
+
+# ---------------------------------------------------------------------------
+# 预处理（F-02）
+# ---------------------------------------------------------------------------
+preprocess:
+  pad_value: 114
+  clahe_clip: 2.0
+  clahe_tile: 8
+  distortion_correction: false   # 畸变校正开关（需标定文件，见 calib）
+  normalize_mean: [0.0, 0.0, 0.0]
+  normalize_std: [1.0, 1.0, 1.0]
+
+# ---------------------------------------------------------------------------
+# 标定（5.2，像素当量供物理尺寸换算）
+# ---------------------------------------------------------------------------
+calib:
+  set_version: ds-calib-v1.0
+  mm_per_px: 0.05            # calib.mm_per_px（待标定）
+  reproject_error_px: 0.3
+
+# ---------------------------------------------------------------------------
+# 切片推理（F-09）
+# ---------------------------------------------------------------------------
+sahi:
+  enabled: false             # sahi.enabled
+  overlap: 0.2               # sahi.overlap
+  slice_size: 640
+  merge_iou: 0.5
+
+# ---------------------------------------------------------------------------
+# 标准片校验（F-11）
+# ---------------------------------------------------------------------------
+verify:
+  standard_samples_dir: data/standard_samples
+  lock_on_fail: true         # verify.lock_on_fail
+  fail_threshold: 0.20       # 置信度偏离 > 20% 记为不通过
+
+# ---------------------------------------------------------------------------
+# 现场集成契约（6.6）
+# ---------------------------------------------------------------------------
+io:
+  plc_protocol: modbus_tcp   # io.plc_protocol
+  ng_signal_hold_ms: 50      # io.ng_signal_hold_ms
+  end_to_end_plc_ms: 120
+  multi_cam_sync_ms: 1.0
+
+# ---------------------------------------------------------------------------
+# 存储（F-05）
+# ---------------------------------------------------------------------------
+storage:
+  db: data/inspection.db
+  evidence_dir: data/evidence
+  retain_ng_days: 180
+  retain_suspect_days: 30
+  retain_ok_days: 7
+
+# ---------------------------------------------------------------------------
+# 服务（6.4）
+# ---------------------------------------------------------------------------
+service:
+  host: 0.0.0.0
+  port: 8000
+  model_switch_window_ms: 1000
+
+# ---------------------------------------------------------------------------
+# 自检与漂移（F-10 / F-14）
+# ---------------------------------------------------------------------------
+selfcheck:
+  gradient_drop_ratio: 0.30      # 平均梯度低于基线 30% 告警
+  laplacian_drop_ratio: 0.30     # 拉普拉斯方差低于基线 30% 告警
+  brightness_drift_ratio: 0.15   # ROI 灰度偏离基线 ±15% 告警
+  conf_median_window: 100        # 连续 N 件
+  conf_median_drop_ratio: 0.40
+
+drift:
+  benchmark_dir: data/benchmark
+  benchmark_size: 300
+  period: weekly
+  map_drop_alert_pt: 3.0         # mAP50 相对基线下降 > 3pt 告警
+  per_class_drop_alert_pt: 5.0

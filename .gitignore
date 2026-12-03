@@ -1,0 +1,35 @@
+# ── Python ──
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.mypy_cache/
+.venv/
+venv/
+
+# ── 模型权重与导出产物（体积大，请按 README 自行训练/下载）──
+*.pt
+*.onnx
+*.engine
+models/
+weights/
+yolov8*.pt
+
+# ── 训练中间产物 ──
+runs/
+
+# ── 数据集与运行缓存（含受限数据集与本机绝对路径，不入库）──
+data/neu_det/
+data/neu_synthetic/
+data/_cache/
+data/evidence/
+data/inspection.db
+data/drift_history.json
+data/standard_samples/
+
+# ── 本机痕迹与临时文件 ──
+HANDOVER.md
+train_s.log
+scripts/fix_paths.py
+*.log
+.DS_Store

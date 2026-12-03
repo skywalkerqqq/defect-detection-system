@@ -1,0 +1,84 @@
+{
+  "ts": 1793006574.3832245,
+  "weights": "models/best.pt",
+  "dataset_root": "data/neu_det",
+  "accuracy": {
+    "split": "test",
+    "n_images": 579,
+    "mAP50": 0.7703,
+    "mAP50_95": 0.4405,
+    "precision": 0.729,
+    "recall": 0.732,
+    "per_class": {
+      "crazing": {
+        "ap50": 0.4323,
+        "ap50_95": 0.1751
+      },
+      "inclusion": {
+        "ap50": 0.8491,
+        "ap50_95": 0.4583
+      },
+      "patches": {
+        "ap50": 0.8943,
+        "ap50_95": 0.5949
+      },
+      "pitted_surface": {
+        "ap50": 0.7878,
+        "ap50_95": 0.4919
+      },
+      "rolled-in_scale": {
+        "ap50": 0.7305,
+        "ap50_95": 0.3217
+      },
+      "scratches": {
+        "ap50": 0.9279,
+        "ap50_95": 0.6013
+      }
+    },
+    "speed_ms": {
+      "preprocess": 1.611,
+      "inference": 12.693,
+      "loss": 0.001,
+      "postprocess": 1.773
+    },
+    "conf_matrix_top1": null
+  },
+  "latency": {
+    "pytorch-fp16": {
+      "n": 180,
+      "p50_ms": 50.93,
+      "p95_ms": 60.14,
+      "p99_ms": 63.82,
+      "preprocess_p50_ms": 17.2,
+      "infer_p50_ms": 31.43
+    },
+    "pytorch-fp32": {
+      "n": 180,
+      "p50_ms": 44.84,
+      "p95_ms": 57.11,
+      "p99_ms": 66.91,
+      "preprocess_p50_ms": 16.45,
+      "infer_p50_ms": 25.86
+    },
+    "onnxruntime-fp32": {
+      "n": 180,
+      "p50_ms": 808.52,
+      "p95_ms": 874.63,
+      "p99_ms": 912.1,
+      "preprocess_p50_ms": 37.37,
+      "infer_p50_ms": 766.73
+    }
+  },
+  "consistency": {
+    "pair": "PyTorch FP32 ↔ ONNX Runtime FP32",
+    "n_images": 180,
+    "max_box_dev_px": 0.09,
+    "max_conf_dev": 0.0005,
+    "unmatched_boxes": 0,
+    "elapsed_s": 154.58,
+    "acceptance": {
+      "box_px_le_1": true,
+      "conf_le_1e-3": true
+    }
+  }
+}

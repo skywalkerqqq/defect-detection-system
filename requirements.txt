@@ -1,0 +1,35 @@
+# 工业缺陷检测视觉系统 — 依赖清单
+# 安装：pip install -r requirements.txt
+# CUDA 版本 torch 需单独从 pytorch index 安装（见 README 第 0 节）
+
+# 核心 ML（训练 / 推理）
+ultralytics>=8.1
+torch>=2.1
+torchvision>=0.16
+
+# 服务
+fastapi>=0.110
+uvicorn[standard]>=0.27
+python-multipart>=0.0.9
+
+# 推理后端
+onnxruntime>=1.16          # CPU / GPU 兜底后端
+# onnxruntime-gpu>=1.16    # 如需 ORT GPU 后端（与 onnxruntime 二选一）
+# tensorrt>=8.6            # TensorRT 产线后端（需 NVIDIA JetPack / CUDA 环境）
+
+# 图像与传统视觉
+opencv-python-headless>=4.8
+numpy>=1.24
+pillow>=10.0
+
+# 配置 / 工具
+pyyaml>=6.0
+scipy>=1.10
+pandas>=2.0
+
+# 文档与图表（看板后端可选）
+matplotlib>=3.7
+seaborn>=0.12
+
+# 测试
+pytest>=8.0
